@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900" role="img" aria-labelledby="title desc">
+  <title id="title">Synthetic Northview State Campus Map for Alex Rivera</title>
+  <desc id="desc">A simple fictional campus map showing Alex Rivera's dorm, academic buildings, health resources, dining, pharmacy, library, soccer field, and key walking routes.</desc>
+  <rect width="1400" height="900" fill="#F5F0E8"/>
+  <g fill="none" stroke="#D5C8B8" stroke-width="3">
+    <path d="M120 170 H1260"/>
+    <path d="M120 355 H1260"/>
+    <path d="M120 545 H1260"/>
+    <path d="M120 735 H1260"/>
+    <path d="M225 85 V815"/>
+    <path d="M440 85 V815"/>
+    <path d="M690 85 V815"/>
+    <path d="M940 85 V815"/>
+    <path d="M1165 85 V815"/>
+  </g>
+  <g fill="none" stroke="#B7AA9A" stroke-width="5" stroke-linecap="round">
+    <path d="M220 545 C330 485 410 430 505 355 C575 300 655 260 742 245"/>
+    <path d="M505 355 C615 380 730 395 845 355 C945 320 1035 285 1158 286"/>
+    <path d="M690 735 C705 650 735 575 800 515 C875 445 925 390 940 355"/>
+    <path d="M440 545 C500 590 580 628 690 735"/>
+  </g>
+  <g font-family="Arial, sans-serif" font-size="24" fill="#10151C">
+    <text x="70" y="62" font-family="Georgia, serif" font-size="38" font-weight="700">Northview State University - Alex's Week 7 Operating Map</text>
+    <text x="72" y="94" font-size="16" fill="#59616E">Fictional campus map for THREAD demo data. Distances are approximate walking times used by the agent.</text>
+  </g>
+  <g font-family="Arial, sans-serif" font-size="17" fill="#10151C">
+    <g>
+      <rect x="130" y="470" width="190" height="110" rx="8" fill="#141A22" stroke="#D8A15D" stroke-width="3"/>
+      <text x="155" y="510" fill="#F5F0E8" font-weight="700">Hawthorne Hall</text>
+      <text x="155" y="536" fill="#E8E0D4">Alex room 318</text>
+      <text x="155" y="562" fill="#D8A15D">home base</text>
+    </g>
+    <g>
+      <rect x="430" y="290" width="170" height="110" rx="8" fill="#FFFFFF" stroke="#8FA7FF" stroke-width="3"/>
+      <text x="456" y="330" font-weight="700">Darwin Hall</text>
+      <text x="456" y="356">BIO 111</text>
+      <text x="456" y="382">lab practical</text>
+    </g>
+    <g>
+      <rect x="690" y="280" width="190" height="120" rx="8" fill="#FFFFFF" stroke="#D98962" stroke-width="3"/>
+      <text x="720" y="322" font-weight="700">Kepler Chem</text>
+      <text x="720" y="350">CHEM lab</text>
+      <text x="720" y="376" fill="#D98962">lunch risk</text>
+    </g>
+    <g>
+      <rect x="962" y="262" width="210" height="120" rx="8" fill="#FFFFFF" stroke="#73C7B8" stroke-width="3"/>
+      <text x="990" y="304" font-weight="700">East Campus Clinic</text>
+      <text x="990" y="332">student health</text>
+      <text x="990" y="358" fill="#59616E">closes 5 PM</text>
+    </g>
+    <g>
+      <rect x="1120" y="410" width="180" height="112" rx="8" fill="#FFFFFF" stroke="#D98962" stroke-width="3"/>
+      <text x="1144" y="450" font-weight="700">Shuttle Stop E</text>
+      <text x="1144" y="476">to Riverbend</text>
+      <text x="1144" y="502">Urgent Care</text>
+    </g>
+    <g>
+      <rect x="970" y="575" width="195" height="105" rx="8" fill="#FFFFFF" stroke="#D8A15D" stroke-width="3"/>
+      <text x="1000" y="614" font-weight="700">Campus Corner</text>
+      <text x="1000" y="640">Pharmacy</text>
+      <text x="1000" y="666" fill="#D8A15D">refill task</text>
+    </g>
+    <g>
+      <rect x="355" y="500" width="190" height="105" rx="8" fill="#FFFFFF" stroke="#D8A15D" stroke-width="3"/>
+      <text x="386" y="540" font-weight="700">West Commons</text>
+      <text x="386" y="566">dining hall</text>
+      <text x="386" y="592" fill="#D8A15D">lab-day fallback</text>
+    </g>
+    <g>
+      <rect x="585" y="650" width="215" height="112" rx="8" fill="#FFFFFF" stroke="#8FA7FF" stroke-width="3"/>
+      <text x="620" y="692" font-weight="700">Carver Library</text>
+      <text x="620" y="718">work-study Thu</text>
+      <text x="620" y="744">quiet study blocks</text>
+    </g>
+    <g>
+      <rect x="180" y="685" width="220" height="112" rx="8" fill="#FFFFFF" stroke="#73C7B8" stroke-width="3"/>
+      <text x="214" y="727" font-weight="700">Mason Rec Field</text>
+      <text x="214" y="753">club soccer</text>
+      <text x="214" y="779">ankle recovery</text>
+    </g>
+    <g>
+      <rect x="180" y="125" width="210" height="105" rx="8" fill="#FFFFFF" stroke="#8FA7FF" stroke-width="3"/>
+      <text x="214" y="164" font-weight="700">Writing Center</text>
+      <text x="214" y="190">seminar support</text>
+      <text x="214" y="216">office hours</text>
+    </g>
+    <g>
+      <rect x="585" y="90" width="215" height="105" rx="8" fill="#FFFFFF" stroke="#73C7B8" stroke-width="3"/>
+      <text x="620" y="130" font-weight="700">Counseling Center</text>
+      <text x="620" y="156">optional support</text>
+      <text x="620" y="182">student consent</text>
+    </g>
+    <g>
+      <rect x="1010" y="90" width="210" height="105" rx="8" fill="#FFFFFF" stroke="#D98962" stroke-width="3"/>
+      <text x="1044" y="130" font-weight="700">Campus Safety</text>
+      <text x="1044" y="156">after-hours desk</text>
+      <text x="1044" y="182">ride coordination</text>
+    </g>
+  </g>
+  <g fill="#10151C" font-family="Arial, sans-serif" font-size="14">
+    <rect x="70" y="820" width="1260" height="42" rx="6" fill="#FFFFFF" stroke="#D5C8B8"/>
+    <text x="92" y="846">THREAD map use: choose care setting, route Alex around lab/class constraints, identify food/pharmacy fallback, and avoid unsafe after-hours walking assumptions.</text>
+  </g>
+</svg>
