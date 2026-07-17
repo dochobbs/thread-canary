@@ -65,8 +65,33 @@ only when one is absent, and does not inherit source credentials by default.
 Copying `auth.json`, named source `.env` keys, or patching the shared Codex
 bridge each requires its own opt-in flag. Provision the Thread-specific
 `INKBOX_API_KEY` directly in `~/hermes-thread/.env`; the setup command refuses
-to inherit that identity-specific key from Ozy. Existing generated targets
-also require `--force` after the plan has shown what will be replaced.
+to inherit that identity-specific key from Ozy.
+
+Only `adapter.py` and `plugin.yaml` are copied from the source Inkbox plugin by
+default. Any additional non-sensitive support file must be named explicitly,
+once per file:
+
+```sh
+python3 scripts/setup-hermes-thread-remote.py \
+  --source-home ~/hermes-ozy \
+  --thread-home ~/hermes-thread \
+  --copy-source-plugin-file helpers.py
+```
+
+The preflight fails closed for source-plugin symlinks, credential/state file
+patterns such as `.env.local`, `credentials.json`, token/key files, PKCS #12
+files, SQLite stores, and state files. It also rejects literal secret values in
+the source `config.yaml`; sensitive config keys must use environment references
+such as `${OPENAI_API_KEY}`. Extra plugin files that are not sensitive still
+require the explicit file opt-in above.
+
+Existing generated config, plugin, `SOUL.md`, and launchd targets require
+`--force` after the plan has shown what will be replaced. An existing target
+`auth.json` is also protected by `--force` whenever `--copy-auth` is requested.
+Symlinked THREAD write targets are refused even with `--force`.
+The optional shared Codex bridge patch is built and syntax-checked before the
+live bridge is touched, keeps a neighboring backup, replaces the bridge
+atomically, and restores the backup if Codex MCP migration fails.
 
 ## Inkbox Status
 

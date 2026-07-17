@@ -13,39 +13,192 @@ from __future__ import annotations
 
 import argparse
 import os
-import py_compile
 import re
 import secrets
 import shutil
 from pathlib import Path
+from typing import Any, Callable
 
 
-def parse_env(path: Path) -> dict[str, str]:
-    data: dict[str, str] = {}
-    if not path.exists():
-        return data
-    for raw in path.read_text().splitlines():
+DEFAULT_PLUGIN_FILES = {
+    Path("adapter.py"),
+    Path("plugin.yaml"),
+}
+
+SENSITIVE_PLUGIN_NAMES = {
+    ".env",
+    ".token",
+    "auth.json",
+    "credential.json",
+    "credentials.json",
+    "secret.json",
+    "secrets.json",
+    "state",
+    "state.json",
+    "token",
+    "token.json",
+}
+
+SENSITIVE_PLUGIN_SUFFIXES = {
+    ".db",
+    ".env",
+    ".key",
+    ".p12",
+    ".pem",
+    ".pfx",
+    ".sqlite",
+    ".sqlite3",
+    ".state",
+    ".token",
+}
+
+SENSITIVE_PLUGIN_DATA_SUFFIXES = {
+    "",
+    ".conf",
+    ".config",
+    ".json",
+    ".toml",
+    ".txt",
+    ".yaml",
+    ".yml",
+}
+
+SENSITIVE_CONFIG_KEY = re.compile(
+    r"^(?:[a-z0-9]+[_-])*(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|"
+    r"credential(?:s)?|gateway[_-]?token|password|private[_-]?key|"
+    r"refresh[_-]?token|secret|token)$",
+    re.IGNORECASE,
+)
+
+SAFE_CONFIG_SECRET_VALUES = {
+    "",
+    "''",
+    '""',
+    "false",
+    "null",
+    "none",
+    "true",
+    "~",
+}
+
+
+def find_inline_config_secret_keys(text: str) -> list[str]:
+    """Return sensitive YAML keys whose values are literals, not env references."""
+
+    findings: set[str] = set()
+    for raw in text.splitlines():
         line = raw.strip()
-        if not line or line.startswith("#") or "=" not in line:
+        if not line or line.startswith("#") or ":" not in line:
             continue
-        key, value = line.split("=", 1)
-        data[key] = value
-    return data
+        key, value = line.split(":", 1)
+        normalized_key = key.strip().lstrip("-").strip().strip("'\"")
+        if not SENSITIVE_CONFIG_KEY.fullmatch(normalized_key):
+            continue
+        normalized_value = value.strip()
+        if " #" in normalized_value:
+            normalized_value = normalized_value.split(" #", 1)[0].rstrip()
+        if normalized_value.casefold() in SAFE_CONFIG_SECRET_VALUES:
+            continue
+        unquoted_value = normalized_value.strip("'\"")
+        if re.fullmatch(r"\$\{[A-Z][A-Z0-9_]*\}", unquoted_value):
+            continue
+        if re.fullmatch(r"\$[A-Z][A-Z0-9_]*", unquoted_value):
+            continue
+        if re.fullmatch(r"!env\s+[A-Z][A-Z0-9_]*", unquoted_value):
+            continue
+        if re.fullmatch(r"env:[A-Z][A-Z0-9_]*", unquoted_value):
+            continue
+        findings.add(normalized_key)
+    return sorted(findings)
 
 
-def ensure_codex_spotify_bridge(agent_root: Path) -> None:
-    """Expose Hermes Spotify tools to Codex app-server via hermes-tools MCP."""
+def is_sensitive_plugin_path(path: Path) -> bool:
+    """Return whether a source plugin path looks like runtime credential state."""
 
-    bridge = agent_root / "agent" / "transports" / "hermes_tools_mcp_server.py"
-    if not bridge.exists():
-        print(f"codex_bridge=missing:{bridge}")
-        return
+    name = path.name.casefold()
+    stem = path.stem.casefold()
+    data_like_sensitive_name = (
+        any(
+            marker in stem
+            for marker in ("credential", "secret", "token", "state")
+        )
+        and path.suffix.casefold() in SENSITIVE_PLUGIN_DATA_SUFFIXES
+    )
+    return (
+        name in SENSITIVE_PLUGIN_NAMES
+        or name.startswith(".env.")
+        or path.suffix.casefold() in SENSITIVE_PLUGIN_SUFFIXES
+        or data_like_sensitive_name
+    )
 
-    text = bridge.read_text()
+
+def normalize_plugin_relative_path(raw: str) -> Path:
+    """Validate a user-selected source plugin file path."""
+
+    path = Path(raw)
+    unsafe_parts = any(part in {"", ".", ".."} for part in path.parts)
+    if path.is_absolute() or not path.parts or unsafe_parts:
+        raise SystemExit(f"Invalid source plugin file path: {raw}")
+    return path
+
+
+def inventory_source_plugin(plugin_src: Path) -> tuple[set[Path], set[Path], set[Path]]:
+    """Return regular, generated, and sensitive paths under a source plugin."""
+
+    regular: set[Path] = set()
+    generated: set[Path] = set()
+    sensitive: set[Path] = set()
+    for path in plugin_src.rglob("*"):
+        relative = path.relative_to(plugin_src)
+        if path.is_symlink():
+            raise SystemExit(f"Refusing symlink in source plugin: {relative}")
+        if path.is_dir():
+            continue
+        if "__pycache__" in relative.parts or path.suffix.casefold() == ".pyc":
+            generated.add(relative)
+        elif is_sensitive_plugin_path(relative):
+            sensitive.add(relative)
+        else:
+            regular.add(relative)
+    return regular, generated, sensitive
+
+
+def replace_exactly_once(text: str, old: str, new: str, label: str) -> str:
+    """Apply a required bridge transform without silently accepting drift."""
+
+    count = text.count(old)
+    if count != 1:
+        raise RuntimeError(f"Expected exactly one {label} bridge anchor; found {count}")
+    return text.replace(old, new, 1)
+
+
+def replace_one_or_more(text: str, old: str, new: str, label: str) -> str:
+    """Apply a required transform to every supported occurrence."""
+
+    count = text.count(old)
+    if count < 1:
+        raise RuntimeError(f"Expected at least one {label} bridge anchor; found 0")
+    return text.replace(old, new)
+
+
+def build_codex_spotify_bridge_candidate(original: str, bridge: Path) -> str:
+    """Build and validate a complete bridge patch without touching the live file."""
+
+    text = original
     if "from pathlib import Path" not in text:
-        text = text.replace("import sys\nfrom typing", "import sys\nfrom pathlib import Path\nfrom typing")
+        text = replace_exactly_once(
+            text,
+            "import sys\nfrom typing",
+            "import sys\nfrom pathlib import Path\nfrom typing",
+            "pathlib import",
+        )
     if "from inspect import Parameter, Signature" not in text:
-        text = text.replace("import sys\n", "import sys\nfrom inspect import Parameter, Signature\n")
+        text = replace_exactly_once(
+            text,
+            "import sys\n",
+            "import sys\nfrom inspect import Parameter, Signature\n",
+            "inspect import",
+        )
 
     infer_helper = '''\
 
@@ -63,9 +216,14 @@ def _infer_hermes_home_from_cwd() -> None:
             return
 '''
     if "def _infer_hermes_home_from_cwd" not in text:
-        text = text.replace("\n\n# Tools we expose", infer_helper + "\n\n# Tools we expose")
+        text = replace_exactly_once(
+            text,
+            "\n\n# Tools we expose",
+            infer_helper + "\n\n# Tools we expose",
+            "tools section for Hermes-home helper",
+        )
 
-    helper = '''\
+    signature_helper = '''\
 
 def _annotation_from_json_schema(schema: Any) -> Any:
     if not isinstance(schema, dict):
@@ -109,11 +267,17 @@ def _signature_from_json_schema(schema: Any) -> Signature | None:
         ))
     return Signature(parameters)
 '''
-    if "_signature_from_json_schema" not in text:
-        text = text.replace("\n\n# Tools we expose", helper + "\n\n# Tools we expose")
+    if "def _signature_from_json_schema" not in text:
+        text = replace_exactly_once(
+            text,
+            "\n\n# Tools we expose",
+            signature_helper + "\n\n# Tools we expose",
+            "tools section for signature helper",
+        )
 
     if '"spotify_search"' not in text:
-        text = text.replace(
+        text = replace_exactly_once(
+            text,
             '    "text_to_speech",\n',
             '    "text_to_speech",\n'
             '    "spotify_playback",\n'
@@ -123,17 +287,21 @@ def _signature_from_json_schema(schema: Any) -> Signature | None:
             '    "spotify_playlists",\n'
             '    "spotify_albums",\n'
             '    "spotify_library",\n',
+            "text-to-speech tool",
         )
 
     if "    _infer_hermes_home_from_cwd()\n\n    # Discover" not in text:
-        text = text.replace(
+        text = replace_exactly_once(
+            text,
             "    # Discover Hermes tools so dispatch works.\n",
             "    _infer_hermes_home_from_cwd()\n\n"
             "    # Discover Hermes tools so dispatch works.\n",
+            "tool discovery",
         )
 
     if "from hermes_cli.plugins import discover_plugins" not in text:
-        text = text.replace(
+        text = replace_exactly_once(
+            text,
             "    # Discover Hermes tools so dispatch works.\n",
             "    # Discover plugin tools before asking model_tools for definitions.\n"
             "    try:\n"
@@ -142,38 +310,155 @@ def _signature_from_json_schema(schema: Any) -> Signature | None:
             "    except Exception:\n"
             "        logger.debug(\"plugin discovery failed while building hermes-tools MCP server\", exc_info=True)\n\n"
             "    # Discover Hermes tools so dispatch works.\n",
+            "plugin discovery",
         )
 
-    text = text.replace(
-        "def _make_handler(tool_name: str):",
-        "def _make_handler(tool_name: str, schema: dict):",
-    )
-    text = text.replace(
-        "_dispatch.__doc__ = description\n            return _dispatch",
-        "_dispatch.__doc__ = description\n"
-        "            signature = _signature_from_json_schema(schema)\n"
-        "            if signature is not None:\n"
-        "                _dispatch.__signature__ = signature\n"
-        "            return _dispatch",
-    )
-    text = text.replace("_make_handler(name)", "_make_handler(name, params_schema)")
+    if "def _make_handler(tool_name: str, schema: dict):" not in text:
+        text = replace_exactly_once(
+            text,
+            "def _make_handler(tool_name: str):",
+            "def _make_handler(tool_name: str, schema: dict):",
+            "handler signature",
+        )
+    if "_dispatch.__signature__ = signature" not in text:
+        text = replace_exactly_once(
+            text,
+            "_dispatch.__doc__ = description\n            return _dispatch",
+            "_dispatch.__doc__ = description\n"
+            "            signature = _signature_from_json_schema(schema)\n"
+            "            if signature is not None:\n"
+            "                _dispatch.__signature__ = signature\n"
+            "            return _dispatch",
+            "handler return",
+        )
+    if "_make_handler(name, params_schema)" not in text:
+        text = replace_one_or_more(
+            text,
+            "_make_handler(name)",
+            "_make_handler(name, params_schema)",
+            "handler registration",
+        )
 
-    bridge.write_text(text)
-    py_compile.compile(str(bridge), doraise=True)
+    required_markers = [
+        "from pathlib import Path",
+        "from inspect import Parameter, Signature",
+        "def _infer_hermes_home_from_cwd",
+        "def _annotation_from_json_schema",
+        "def _signature_from_json_schema",
+        '"spotify_playback"',
+        '"spotify_devices"',
+        '"spotify_queue"',
+        '"spotify_search"',
+        '"spotify_playlists"',
+        '"spotify_albums"',
+        '"spotify_library"',
+        "_infer_hermes_home_from_cwd()",
+        "from hermes_cli.plugins import discover_plugins",
+        "def _make_handler(tool_name: str, schema: dict):",
+        "_dispatch.__signature__ = signature",
+        "_make_handler(name, params_schema)",
+    ]
+    missing = [marker for marker in required_markers if marker not in text]
+    if missing:
+        raise RuntimeError("Bridge candidate is missing required transforms: " + ", ".join(missing))
+    compile(text, str(bridge), "exec")
+    return text
+
+
+def copy_file_atomically(source: Path, destination: Path) -> None:
+    """Copy a file into place atomically while preserving source metadata."""
+
+    temporary = destination.with_name(
+        f".{destination.name}.{secrets.token_hex(8)}.tmp"
+    )
+    try:
+        shutil.copy2(source, temporary)
+        os.replace(temporary, destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def write_text_atomically(destination: Path, text: str, mode: int) -> None:
+    """Write validated text next to its destination and atomically replace it."""
+
+    temporary = destination.with_name(
+        f".{destination.name}.{secrets.token_hex(8)}.tmp"
+    )
+    try:
+        with temporary.open("x") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary, mode)
+        os.replace(temporary, destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def parse_env(path: Path) -> dict[str, str]:
+    data: dict[str, str] = {}
+    if not path.exists():
+        return data
+    for raw in path.read_text().splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        data[key] = value
+    return data
+
+
+def load_codex_migrate() -> Callable[..., Any]:
+    """Load the Codex MCP migration before any live bridge mutation."""
 
     try:
         from hermes_cli.codex_runtime_plugin_migration import migrate
     except Exception as exc:
-        print(f"codex_mcp_migration=skipped:{exc}")
-        return
+        raise RuntimeError(
+            "Codex MCP migration is unavailable; bridge was not modified"
+        ) from exc
+    return migrate
+
+
+def ensure_codex_spotify_bridge(
+    agent_root: Path,
+    migrate_fn: Callable[..., Any] | None = None,
+) -> None:
+    """Atomically expose Hermes Spotify tools to Codex via hermes-tools MCP."""
+
+    bridge = agent_root / "agent" / "transports" / "hermes_tools_mcp_server.py"
+    if not bridge.is_file():
+        raise RuntimeError(f"Missing Codex bridge: {bridge}")
+
+    original = bridge.read_text()
+    candidate = build_codex_spotify_bridge_candidate(original, bridge)
+
+    if migrate_fn is None:
+        migrate_fn = load_codex_migrate()
+
+    backup: Path | None = None
+    if candidate != original:
+        backup = bridge.with_name(f"{bridge.name}.before-thread-spotify.bak")
+        copy_file_atomically(bridge, backup)
+        write_text_atomically(bridge, candidate, bridge.stat().st_mode & 0o777)
 
     old_home = os.environ.pop("HERMES_HOME", None)
     try:
-        report = migrate({}, discover_plugins=False, default_permission_profile=None)
+        report = migrate_fn({}, discover_plugins=False, default_permission_profile=None)
+        target_path = report.target_path
+    except Exception:
+        if backup is not None:
+            copy_file_atomically(backup, bridge)
+        raise
     finally:
-        if old_home is not None:
+        if old_home is None:
+            os.environ.pop("HERMES_HOME", None)
+        else:
             os.environ["HERMES_HOME"] = old_home
-    print(f"codex_mcp_migration={report.target_path}")
+
+    if backup is not None:
+        print(f"codex_bridge_backup={backup}")
+    print(f"codex_mcp_migration={target_path}")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -227,6 +512,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Copy one named source .env key when absent in the THREAD .env; repeat as needed.",
     )
     parser.add_argument(
+        "--copy-source-plugin-file",
+        action="append",
+        default=[],
+        metavar="RELATIVE_PATH",
+        help=(
+            "Copy one additional non-sensitive source Inkbox plugin file; "
+            "adapter.py and plugin.yaml are the only defaults. Repeat as needed."
+        ),
+    )
+    parser.add_argument(
         "--patch-codex-bridge",
         action="store_true",
         help="Explicitly patch the installed Hermes Codex bridge and global MCP config.",
@@ -234,7 +529,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--force",
         action="store_true",
-        help="Allow replacement of the generated config, Inkbox plugin, and launchd plist.",
+        help=(
+            "Allow replacement of generated runtime files and an explicitly "
+            "copied auth.json."
+        ),
     )
     return parser
 
@@ -265,11 +563,12 @@ def main() -> None:
         raise SystemExit(f"Missing copied workspace: {workspace}")
     if not (ozy / "config.yaml").exists():
         raise SystemExit(f"Missing source Hermes config: {ozy / 'config.yaml'}")
-    if not (ozy / "plugins" / "inkbox").is_dir():
-        raise SystemExit(f"Missing source Inkbox plugin: {ozy / 'plugins' / 'inkbox'}")
+    plugin_src = ozy / "plugins" / "inkbox"
+    if not plugin_src.is_dir():
+        raise SystemExit(f"Missing source Inkbox plugin: {plugin_src}")
     for required_plugin_file in [
-        ozy / "plugins" / "inkbox" / "adapter.py",
-        ozy / "plugins" / "inkbox" / "plugin.yaml",
+        plugin_src / "adapter.py",
+        plugin_src / "plugin.yaml",
     ]:
         if not required_plugin_file.is_file():
             raise SystemExit(f"Missing required Inkbox plugin file: {required_plugin_file}")
@@ -293,17 +592,61 @@ def main() -> None:
         if key not in source_env:
             raise SystemExit(f"Requested source .env key is missing: {key}")
 
+    requested_plugin_files = {
+        normalize_plugin_relative_path(raw)
+        for raw in args.copy_source_plugin_file
+    }
+    regular_plugin_files, _generated_plugin_files, sensitive_plugin_files = (
+        inventory_source_plugin(plugin_src)
+    )
+    if sensitive_plugin_files:
+        raise SystemExit(
+            "Refusing sensitive source plugin files; provision runtime credentials "
+            "directly in THREAD instead: "
+            + ",".join(map(str, sorted(sensitive_plugin_files)))
+        )
+    missing_requested_plugin_files = requested_plugin_files - regular_plugin_files
+    if missing_requested_plugin_files:
+        raise SystemExit(
+            "Requested source plugin files are missing or not regular files: "
+            + ",".join(map(str, sorted(missing_requested_plugin_files)))
+        )
+    unexpected_plugin_files = (
+        regular_plugin_files - DEFAULT_PLUGIN_FILES - requested_plugin_files
+    )
+    if unexpected_plugin_files:
+        raise SystemExit(
+            "Additional source plugin files require explicit "
+            "--copy-source-plugin-file opt-in: "
+            + ",".join(map(str, sorted(unexpected_plugin_files)))
+        )
+    selected_plugin_files = DEFAULT_PLUGIN_FILES | requested_plugin_files
+
     auth_src = ozy / "auth.json"
     if args.copy_auth and not auth_src.is_file():
         raise SystemExit(f"Requested auth copy but source is missing: {auth_src}")
     bridge = agent_root / "agent" / "transports" / "hermes_tools_mcp_server.py"
+    bridge_migrate_fn: Callable[..., Any] | None = None
     if args.patch_codex_bridge and not bridge.is_file():
         raise SystemExit(f"Requested Codex bridge patch but source is missing: {bridge}")
+    if args.patch_codex_bridge:
+        try:
+            build_codex_spotify_bridge_candidate(bridge.read_text(), bridge)
+            bridge_migrate_fn = load_codex_migrate()
+        except Exception as exc:
+            raise SystemExit(f"Codex bridge preflight failed: {exc}") from exc
     launch_python = agent_root / "venv" / "bin" / "python"
     if not launch_python.is_file():
         raise SystemExit(f"Missing Hermes runtime Python: {launch_python}")
 
     config_text = (ozy / "config.yaml").read_text()
+    inline_config_secret_keys = find_inline_config_secret_keys(config_text)
+    if inline_config_secret_keys:
+        raise SystemExit(
+            "Refusing literal secrets in source config.yaml; use environment "
+            "references instead. Sensitive keys: "
+            + ",".join(inline_config_secret_keys)
+        )
     config_text = config_text.replace(str(ozy), str(thread))
     config_text = config_text.replace("toolsets:\n- hermes-cli", "toolsets:\n- hermes-cli\n- spotify")
     cwd_pattern = r"(?m)^([ \t]*)cwd:[^\n]*$"
@@ -329,12 +672,29 @@ def main() -> None:
     print(f"launch_agent={launch_agent}")
     print(f"copy_auth={args.copy_auth}")
     print("copy_source_env_keys=" + ",".join(copy_source_env_keys))
+    print(
+        "copy_source_plugin_files="
+        + ",".join(map(str, sorted(selected_plugin_files)))
+    )
     print(f"patch_codex_bridge={args.patch_codex_bridge}")
     replace_targets = [
         thread / "config.yaml",
         thread / "plugins" / "inkbox",
+        thread / "SOUL.md",
         launch_agent,
     ]
+    if args.copy_auth:
+        replace_targets.append(thread / "auth.json")
+    symlink_targets = [
+        path
+        for path in [*replace_targets, thread / ".env", thread / "plugins"]
+        if path.is_symlink()
+    ]
+    if symlink_targets:
+        raise SystemExit(
+            "Refusing symlinked THREAD write targets: "
+            + ",".join(map(str, symlink_targets))
+        )
     existing_replace_targets = [path for path in replace_targets if path.exists()]
     if existing_replace_targets:
         print("existing_replace_targets=" + ",".join(map(str, existing_replace_targets)))
@@ -358,22 +718,14 @@ def main() -> None:
     if args.copy_auth:
         shutil.copy2(auth_src, thread / "auth.json")
 
-    plugin_src = ozy / "plugins" / "inkbox"
     plugin_dst = thread / "plugins" / "inkbox"
     if plugin_dst.exists():
         shutil.rmtree(plugin_dst)
-    shutil.copytree(
-        plugin_src,
-        plugin_dst,
-        ignore=shutil.ignore_patterns(
-            "__pycache__",
-            "*.pyc",
-            ".env",
-            "auth.json",
-            "*.key",
-            "*.pem",
-        ),
-    )
+    plugin_dst.mkdir(parents=True)
+    for relative in sorted(selected_plugin_files):
+        destination = plugin_dst / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(plugin_src / relative, destination)
 
     adapter = plugin_dst / "adapter.py"
     adapter_text = adapter.read_text()
@@ -491,7 +843,10 @@ def main() -> None:
     (thread / "SOUL.md").write_text(soul)
 
     if args.patch_codex_bridge:
-        ensure_codex_spotify_bridge(agent_root)
+        try:
+            ensure_codex_spotify_bridge(agent_root, migrate_fn=bridge_migrate_fn)
+        except Exception as exc:
+            raise SystemExit(f"Codex bridge patch failed: {exc}") from exc
     else:
         print("codex_bridge=skipped:not_requested")
 
