@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="920" viewBox="0 0 1400 920" role="img" aria-labelledby="title desc">
+  <title id="title">Synthetic Northview State University Campus Map in Cedar Falls Iowa</title>
+  <desc id="desc">Fictional campus map placed in the real town of Cedar Falls, Iowa for THREAD college-life demo with residential, academic, services, dining, pharmacy, shuttle, and urgent care route context.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f5f0e8; }
+      .road { stroke: #5b6770; stroke-width: 18; stroke-linecap: round; opacity: 0.36; }
+      .walk { stroke: #2f5d50; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 9 9; opacity: 0.85; }
+      .route { stroke: #b45f3c; stroke-width: 6; stroke-linecap: round; stroke-dasharray: 12 10; opacity: 0.9; }
+      .zone { fill: #ffffff; stroke: #c7bca8; stroke-width: 2; }
+      .res { fill: #263f5f; }
+      .acad { fill: #35685b; }
+      .stem { fill: #7b4d3a; }
+      .serv { fill: #8a6d2f; }
+      .food { fill: #b45f3c; }
+      .safety { fill: #6b4b7a; }
+      .off { fill: #5b6770; }
+      .labelLight { fill: #ffffff; font-family: Arial, sans-serif; font-size: 18px; font-weight: 700; }
+      .labelDark { fill: #1e2933; font-family: Arial, sans-serif; font-size: 18px; font-weight: 700; }
+      .smallLight { fill: #ffffff; font-family: Arial, sans-serif; font-size: 13px; }
+      .smallDark { fill: #1e2933; font-family: Arial, sans-serif; font-size: 13px; }
+      .title { fill: #1e2933; font-family: Georgia, serif; font-size: 36px; font-weight: 700; }
+      .subtitle { fill: #4a5560; font-family: Arial, sans-serif; font-size: 16px; }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1400" height="920"/>
+  <text class="title" x="58" y="58">Northview State University</text>
+  <text class="subtitle" x="60" y="86">Fictional campus placed in Cedar Falls, Iowa for THREAD: Fall 2026 Week 7</text>
+
+  <rect class="zone" x="70" y="140" width="300" height="630" rx="8"/>
+  <text class="labelDark" x="92" y="172">West Residential</text>
+
+  <rect class="zone" x="410" y="140" width="300" height="630" rx="8"/>
+  <text class="labelDark" x="432" y="172">Central Academic</text>
+
+  <rect class="zone" x="750" y="140" width="250" height="630" rx="8"/>
+  <text class="labelDark" x="772" y="172">STEM East</text>
+
+  <rect class="zone" x="1040" y="140" width="290" height="630" rx="8"/>
+  <text class="labelDark" x="1062" y="172">East Services</text>
+
+  <line class="road" x1="90" y1="466" x2="1288" y2="466"/>
+  <line class="road" x1="560" y1="160" x2="560" y2="744"/>
+  <line class="road" x1="1168" y1="160" x2="1168" y2="744"/>
+  <line class="walk" x1="222" y1="328" x2="505" y2="314"/>
+  <line class="walk" x1="222" y1="328" x2="855" y2="328"/>
+  <line class="walk" x1="855" y1="328" x2="1128" y2="328"/>
+  <line class="walk" x1="855" y1="328" x2="520" y2="586"/>
+  <line class="walk" x1="520" y1="586" x2="222" y2="328"/>
+  <line class="route" x1="1200" y1="560" x2="1320" y2="812"/>
+
+  <g>
+    <rect class="res" x="120" y="260" width="190" height="95" rx="8"/>
+    <text class="labelLight" x="142" y="300">Hawthorne Hall</text>
+    <text class="smallLight" x="142" y="326">Alex room 318</text>
+  </g>
+  <g>
+    <rect class="res" x="120" y="390" width="190" height="95" rx="8"/>
+    <text class="labelLight" x="142" y="430">Maple Hall</text>
+    <text class="smallLight" x="142" y="456">Maya room 204</text>
+  </g>
+  <g>
+    <rect class="res" x="120" y="620" width="190" height="90" rx="8"/>
+    <text class="labelLight" x="142" y="660">Mason Rec Field</text>
+    <text class="smallLight" x="142" y="684">Club soccer</text>
+  </g>
+
+  <g>
+    <rect class="acad" x="455" y="250" width="190" height="95" rx="8"/>
+    <text class="labelLight" x="482" y="290">Darwin Hall</text>
+    <text class="smallLight" x="482" y="316">BIO lecture/lab</text>
+  </g>
+  <g>
+    <rect class="acad" x="455" y="390" width="190" height="90" rx="8"/>
+    <text class="labelLight" x="482" y="430">Turing Math</text>
+    <text class="smallLight" x="482" y="454">Calculus</text>
+  </g>
+  <g>
+    <rect class="acad" x="455" y="540" width="190" height="95" rx="8"/>
+    <text class="labelLight" x="482" y="580">Carver Library</text>
+    <text class="smallLight" x="482" y="606">Work-study</text>
+  </g>
+  <g>
+    <rect class="food" x="465" y="680" width="170" height="70" rx="8"/>
+    <text class="labelLight" x="490" y="720">West Commons</text>
+  </g>
+
+  <g>
+    <rect class="stem" x="790" y="250" width="175" height="95" rx="8"/>
+    <text class="labelLight" x="815" y="290">Kepler Chem</text>
+    <text class="smallLight" x="815" y="316">CHEM labs</text>
+  </g>
+  <g>
+    <rect class="stem" x="790" y="390" width="175" height="95" rx="8"/>
+    <text class="labelLight" x="815" y="430">Edison Eng</text>
+    <text class="smallLight" x="815" y="456">Design studio</text>
+  </g>
+  <g>
+    <rect class="stem" x="790" y="540" width="175" height="95" rx="8"/>
+    <text class="labelLight" x="815" y="580">Foundry Studio</text>
+    <text class="smallLight" x="815" y="606">Shop access</text>
+  </g>
+  <g>
+    <rect class="food" x="790" y="680" width="175" height="70" rx="8"/>
+    <text class="labelLight" x="818" y="720">North Market</text>
+  </g>
+
+  <g>
+    <rect class="serv" x="1080" y="245" width="200" height="85" rx="8"/>
+    <text class="labelLight" x="1100" y="282">East Campus Clinic</text>
+    <text class="smallLight" x="1100" y="306">Student Health</text>
+  </g>
+  <g>
+    <rect class="serv" x="1080" y="355" width="200" height="85" rx="8"/>
+    <text class="labelLight" x="1100" y="392">Counseling Center</text>
+    <text class="smallLight" x="1100" y="416">Private support</text>
+  </g>
+  <g>
+    <rect class="serv" x="1080" y="465" width="200" height="85" rx="8"/>
+    <text class="labelLight" x="1100" y="502">Student Support</text>
+    <text class="smallLight" x="1100" y="526">Access services</text>
+  </g>
+  <g>
+    <rect class="safety" x="1080" y="575" width="200" height="85" rx="8"/>
+    <text class="labelLight" x="1100" y="612">Campus Safety</text>
+    <text class="smallLight" x="1100" y="636">Ride / SafeWalk</text>
+  </g>
+  <g>
+    <circle class="food" cx="1200" cy="718" r="42"/>
+    <text class="smallLight" x="1164" y="714">Shuttle</text>
+    <text class="smallLight" x="1168" y="732">Stop E</text>
+  </g>
+
+  <g>
+    <rect class="food" x="965" y="795" width="185" height="70" rx="8"/>
+    <text class="labelLight" x="990" y="835">Campus Corner</text>
+    <text class="smallLight" x="990" y="856">Pharmacy / Market</text>
+  </g>
+  <g>
+    <rect class="off" x="1190" y="790" width="170" height="75" rx="8"/>
+    <text class="labelLight" x="1214" y="825">Riverbend</text>
+    <text class="smallLight" x="1214" y="848">Urgent Care route</text>
+  </g>
+
+  <g>
+    <rect x="60" y="805" width="780" height="70" rx="8" fill="#ffffff" stroke="#c7bca8" stroke-width="2"/>
+    <text class="smallDark" x="82" y="832">THREAD routing notes: urgent care is not walkable; clinic closes at 5 PM; Campus Safety handles ride coordination and SafeWalk; student privacy controls what details are shared.</text>
+    <text class="smallDark" x="82" y="856">Colors: residential blue, academic green, STEM brown, services gold, food/pharmacy rust, safety purple, off-campus gray.</text>
+  </g>
+</svg>
