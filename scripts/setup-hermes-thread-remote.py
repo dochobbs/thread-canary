@@ -29,14 +29,19 @@ SENSITIVE_PLUGIN_NAMES = {
     ".env",
     ".token",
     "auth.json",
+    "credential",
     "credential.json",
+    "credentials",
     "credentials.json",
+    "secret",
     "secret.json",
+    "secrets",
     "secrets.json",
     "state",
     "state.json",
     "token",
     "token.json",
+    "tokens",
 }
 
 SENSITIVE_PLUGIN_SUFFIXES = {
@@ -70,6 +75,11 @@ SENSITIVE_CONFIG_KEY = re.compile(
     re.IGNORECASE,
 )
 
+YAML_KEY_ASSIGNMENT = re.compile(
+    r"(?=(?<![A-Za-z0-9_-])['\"]?(?P<key>[A-Za-z0-9_-]+)['\"]?\s*:"
+    r"\s*(?P<value>['\"]?\$\{[^}\n]+\}['\"]?|[^,}\]\n]*))"
+)
+
 SAFE_CONFIG_SECRET_VALUES = {
     "",
     "''",
@@ -90,46 +100,49 @@ def find_inline_config_secret_keys(text: str) -> list[str]:
         line = raw.strip()
         if not line or line.startswith("#") or ":" not in line:
             continue
-        key, value = line.split(":", 1)
-        normalized_key = key.strip().lstrip("-").strip().strip("'\"")
-        if not SENSITIVE_CONFIG_KEY.fullmatch(normalized_key):
-            continue
-        normalized_value = value.strip()
-        if " #" in normalized_value:
-            normalized_value = normalized_value.split(" #", 1)[0].rstrip()
-        if normalized_value.casefold() in SAFE_CONFIG_SECRET_VALUES:
-            continue
-        unquoted_value = normalized_value.strip("'\"")
-        if re.fullmatch(r"\$\{[A-Z][A-Z0-9_]*\}", unquoted_value):
-            continue
-        if re.fullmatch(r"\$[A-Z][A-Z0-9_]*", unquoted_value):
-            continue
-        if re.fullmatch(r"!env\s+[A-Z][A-Z0-9_]*", unquoted_value):
-            continue
-        if re.fullmatch(r"env:[A-Z][A-Z0-9_]*", unquoted_value):
-            continue
-        findings.add(normalized_key)
+        scan_line = line.split(" #", 1)[0]
+        for match in YAML_KEY_ASSIGNMENT.finditer(scan_line):
+            normalized_key = match.group("key")
+            if not SENSITIVE_CONFIG_KEY.fullmatch(normalized_key):
+                continue
+            normalized_value = match.group("value").strip()
+            if normalized_value.casefold() in SAFE_CONFIG_SECRET_VALUES:
+                continue
+            unquoted_value = normalized_value.strip("'\"")
+            if re.fullmatch(r"\$\{[A-Z][A-Z0-9_]*\}", unquoted_value):
+                continue
+            if re.fullmatch(r"\$[A-Z][A-Z0-9_]*", unquoted_value):
+                continue
+            if re.fullmatch(r"!env\s+[A-Z][A-Z0-9_]*", unquoted_value):
+                continue
+            if re.fullmatch(r"env:[A-Z][A-Z0-9_]*", unquoted_value):
+                continue
+            findings.add(normalized_key)
     return sorted(findings)
 
 
 def is_sensitive_plugin_path(path: Path) -> bool:
     """Return whether a source plugin path looks like runtime credential state."""
 
-    name = path.name.casefold()
-    stem = path.stem.casefold()
-    data_like_sensitive_name = (
-        any(
-            marker in stem
-            for marker in ("credential", "secret", "token", "state")
+    for part in path.parts:
+        component = Path(part)
+        name = component.name.casefold()
+        stem = component.stem.casefold()
+        data_like_sensitive_name = (
+            any(
+                marker in stem
+                for marker in ("credential", "secret", "token", "state")
+            )
+            and component.suffix.casefold() in SENSITIVE_PLUGIN_DATA_SUFFIXES
         )
-        and path.suffix.casefold() in SENSITIVE_PLUGIN_DATA_SUFFIXES
-    )
-    return (
-        name in SENSITIVE_PLUGIN_NAMES
-        or name.startswith(".env.")
-        or path.suffix.casefold() in SENSITIVE_PLUGIN_SUFFIXES
-        or data_like_sensitive_name
-    )
+        if (
+            name in SENSITIVE_PLUGIN_NAMES
+            or name.startswith(".env.")
+            or component.suffix.casefold() in SENSITIVE_PLUGIN_SUFFIXES
+            or data_like_sensitive_name
+        ):
+            return True
+    return False
 
 
 def normalize_plugin_relative_path(raw: str) -> Path:
@@ -548,7 +561,7 @@ def main() -> None:
         else thread / "workspace" / "thread-canary"
     )
     agent_root = args.agent_root.expanduser().resolve()
-    launch_agent = args.launch_agent_path.expanduser().resolve()
+    launch_agent = args.launch_agent_path.expanduser().absolute()
 
     if ozy == thread:
         raise SystemExit("Source and THREAD Hermes homes must be different")

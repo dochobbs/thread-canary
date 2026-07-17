@@ -267,19 +267,36 @@ def migrate(*args, **kwargs):
         self.assertIn("Refusing symlinked THREAD write targets", result.stderr)
         self.assertEqual(external_soul.read_text(), "outside thread\n")
 
+    def test_apply_refuses_symlinked_launch_agent_even_with_force(self) -> None:
+        external_plist = self.root / "external-launch-agent.plist"
+        external_plist.write_text("outside thread\n")
+        self.launch_agent.parent.mkdir(parents=True)
+        self.launch_agent.symlink_to(external_plist)
+
+        result = self._run("--apply", "--force")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Refusing symlinked THREAD write targets", result.stderr)
+        self.assertIn(str(self.launch_agent), result.stderr)
+        self.assertEqual(external_plist.read_text(), "outside thread\n")
+
     def test_sensitive_plugin_files_fail_closed_before_apply(self) -> None:
         plugin = self.source / "plugins" / "inkbox"
         for relative in [
             ".env.local",
             "credentials.json",
             "credentials.toml",
+            "credentials/data.txt",
             "access.token",
             "identity.p12",
             "cache.sqlite",
             "runtime.state",
             "refresh-token.txt",
+            "tokens/cache.bin",
         ]:
-            (plugin / relative).write_text("not-a-real-secret\n")
+            target = plugin / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("not-a-real-secret\n")
 
         result = self._run("--apply")
 
@@ -289,11 +306,13 @@ def migrate(*args, **kwargs):
             ".env.local",
             "credentials.json",
             "credentials.toml",
+            "credentials/data.txt",
             "access.token",
             "identity.p12",
             "cache.sqlite",
             "runtime.state",
             "refresh-token.txt",
+            "tokens/cache.bin",
         ]:
             self.assertIn(relative, result.stderr)
         self.assertFalse((self.thread / "config.yaml").exists())
@@ -325,6 +344,21 @@ def migrate(*args, **kwargs):
         config.write_text(
             config.read_text()
             + "providers:\n  - openai_api_key: not-a-real-secret\n"
+        )
+
+        result = self._run("--apply")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Refusing literal secrets in source config.yaml", result.stderr)
+        self.assertIn("openai_api_key", result.stderr)
+        self.assertNotIn("not-a-real-secret", result.stderr)
+        self.assertFalse((self.thread / "config.yaml").exists())
+
+    def test_flow_mapping_config_secret_is_rejected_before_apply(self) -> None:
+        config = self.source / "config.yaml"
+        config.write_text(
+            config.read_text()
+            + "settings: {openai_api_key: not-a-real-secret}\n"
         )
 
         result = self._run("--apply")
